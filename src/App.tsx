@@ -1,4 +1,4 @@
-import { useState, FormEvent, ChangeEvent } from 'react';
+import { useState, useEffect, FormEvent, ChangeEvent } from 'react';
 import { motion } from 'motion/react';
 import {
   GraduationCap,
@@ -10,7 +10,8 @@ import {
   ChevronRight,
   RefreshCw,
   CheckCircle2,
-  AlertCircle
+  AlertCircle,
+  CalendarDays
 } from 'lucide-react';
 import { gasService, ResponseData } from './services/gasService';
 
@@ -37,13 +38,35 @@ const initialFormData: ResponseData = {
   studentType: 'Pregrado'
 };
 
+const VACATION_START = Date.parse('2026-12-11T00:00:00-06:00');
+const VACATION_END = Date.parse('2027-01-04T00:00:00-06:00');
+const isVacationClosed = (now = Date.now()) => now >= VACATION_START && now < VACATION_END;
+
 export default function App() {
+  const [vacationClosed, setVacationClosed] = useState(isVacationClosed());
+  useEffect(() => {
+    const update = () => setVacationClosed(isVacationClosed());
+    const timer = window.setInterval(update, 1000);
+    window.addEventListener('focus', update);
+    document.addEventListener('visibilitychange', update);
+    update();
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', update);
+      document.removeEventListener('visibilitychange', update);
+    };
+  }, []);
+
   const [formData, setFormData] = useState<ResponseData>(initialFormData);
   const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
   const [message, setMessage] = useState('');
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (isVacationClosed()) {
+      setVacationClosed(true);
+      return;
+    }
     setStatus('loading');
     setMessage('');
 
@@ -119,6 +142,26 @@ export default function App() {
           </div>
         </motion.header>
 
+        {vacationClosed ? (
+          <motion.section initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}
+            className="mt-6 overflow-hidden rounded-xl border border-slate-200 bg-white text-center shadow-lg" role="status">
+            <div className="h-1.5 bg-gradient-to-r from-[#082657] via-[#e3b64b] to-[#082657]" />
+            <div className="px-6 py-10 md:px-12 md:py-14">
+              <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-[#f7edcf] text-[#082657]">
+                <CalendarDays size={32} aria-hidden="true" />
+              </div>
+              <p className="text-xs font-bold uppercase tracking-[0.25em] text-[#082657]">Aviso importante</p>
+              <h2 className="mt-3 text-2xl font-black text-[#082657] md:text-3xl">Periodo vacacional</h2>
+              <p className="mx-auto mt-5 max-w-2xl text-base leading-7 text-slate-600">Con motivo del periodo vacacional de fin de año, la recepción de solicitudes de inscripción a las Cápsulas de Microaprendizaje para el Desarrollo Docente (CLIP) se encuentra temporalmente suspendida.</p>
+              <div className="mx-auto my-7 max-w-md rounded-lg border border-[#e3b64b] bg-[#fff8e6] px-5 py-6">
+                <p className="text-xs font-bold uppercase tracking-widest text-[#082657]">Reanudación de registros</p>
+                <p className="mt-2 text-2xl font-black text-[#082657] md:text-3xl">4 de enero de 2027</p>
+              </div>
+              <p className="text-sm leading-6 text-slate-600">Agradecemos su comprensión y les deseamos felices fiestas.</p>
+            </div>
+          </motion.section>
+        ) : (
+          <>
         <section className="mt-6 rounded-lg border-l-4 border-[#e3b64b] bg-white px-5 py-4 shadow-sm md:px-6">
           <div className="flex gap-4">
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-[#f7edcf] text-[#082657]">
@@ -333,6 +376,8 @@ export default function App() {
             <div className="mt-6 h-1 w-16 rounded-full bg-[#e3b64b]" />
           </aside>
         </motion.section>
+          </>
+        )}
       </div>
     </main>
   );
